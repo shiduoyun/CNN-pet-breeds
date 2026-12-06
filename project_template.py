@@ -247,7 +247,7 @@ def lock_selection(results, folder):
     primary = max(("frozen", "fine_tuned"), key=lambda name: results[name]["best_accuracy"])
     choices = {"primary": primary, "criterion": "Highest best validation accuracy; frozen wins a tie.",
                "test_comparison": "Both earliest best checkpoints on every eligible official test image.",
-               "extension": "Color versus luminance-only validation crops. Compare accuracy and true-class probability by breed for both fixed models. No extension test comparison.", "checkpoints": {}}
+               "extension": "Compare one versus two suggested breed tags on validation only.", "checkpoints": {}}
     for name, run in results.items():
         path = folder / f"{name}_best.pt"
         choices["checkpoints"][name] = dict(epoch=run["best_epoch"], file=path.name,
@@ -385,32 +385,25 @@ def save_case_images(root, rows, models, primary, device, folder):
 
 # %% VI. Run one controlled extension
 @torch.no_grad()
-def evaluate_color(validation, indices, models, device, folder):
-    """Remove chroma from each validation crop before ImageNet normalization."""
-    prep = WEIGHTS.transforms()
-    mean = torch.tensor(prep.mean).view(1, 3, 1, 1)
-    std = torch.tensor(prep.std).view(1, 3, 1, 1)
-    luminance = torch.tensor([0.299, 0.587, 0.114]).view(1, 3, 1, 1)
+def evaluate_tags(validation, indices, models, device, folder):
+    """Save the first two breed suggestions for each unchanged validation crop."""
     rows = []
-    for color, labels in validation:
-        rgb = color * std + mean
-        gray = ((rgb * luminance).sum(dim=1, keepdim=True) - mean) / std
+    for images, labels in validation:
         batch = [dict(index=indices[len(rows) + i], true=y) for i, y in enumerate(labels.tolist())]
+        images = images.to(device)
         for name, model in models.items():
-            for condition, images in (("color", color), ("gray", gray)):
-                probs = model(images.to(device)).softmax(1).cpu()
-                for row, scores in zip(batch, probs):
-                    row[f"{name}_{condition}"] = dict(pred=int(scores.argmax()),
-                                                      true_probability=float(scores[row["true"]]))
+            suggestions = model(images).topk(2, dim=1).indices.tolist()
+            for row, tags in zip(batch, suggestions):
+                row[name] = tags
         rows.extend(batch)
-    (folder / "color_validation.json").write_text(json.dumps(rows))
+    (folder / "tag_validation.json").write_text(json.dumps(rows))
 
 
 def finish_experiment(root, manifest, results, folder, device):
     choices = lock_selection(results, folder)
     models = load_selected(folder, choices, device)
     _, validation = development_loaders(root, manifest, batch_size)
-    evaluate_color(validation, manifest["validation"], models, device, folder)
+    evaluate_tags(validation, manifest["validation"], models, device, folder)
     rows = evaluate_test(root, manifest, models, device, folder)
     save_case_images(root, rows, models, choices["primary"], device, folder)
 
