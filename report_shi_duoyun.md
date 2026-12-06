@@ -1,75 +1,79 @@
-# Does fine-tuning the final residual block improve pet-breed classification?
+# What does fine-tuning buy for six pet breeds?
 
-[Author(s)] · DATA 37000 · Autumn 2026
+Duoyun Shi · DATA 37000 · Autumn 2026
 
-<!-- Aim for 3–5 pages including figures. Replace bracketed prompts with evidence from your run and remove drafting notes. -->
+Updating the last residual stage of ResNet18 gave three more correct answers on 598 official test photos. It also took about nine extra seconds. The two models disagreed on eleven photos, so the small difference in their totals hides several changes in both directions.
 
-## 1. Research question
+## I. Data and shared warm-up
 
-We compare two ways to adapt an ImageNet-pretrained ResNet18 to six Oxford-IIIT Pet breeds. After an identical head-only warm-up, does updating the final residual block improve classification enough to justify the additional training time? [State your hypothesis, why you expect this effect, and what size of gain would matter for the observed cost.]
+The question was whether updating more of a pretrained network would improve breed recognition enough to justify the extra training. The Oxford-IIIT Pet development split supplied 100 images per selected breed. Within each breed, a seeded shuffle (370) assigned 80 images to training and 20 to validation. Both models saw the same 480 training images in the same order and the same 120 validation images. The saved manifest lists the original indices and the label mapping.
 
-## 2. Data and experimental protocol
+| Output label | Breed | Train | Validation | Official test |
+|---:|---|---:|---:|---:|
+| 0 | Abyssinian | 80 | 20 | 98 |
+| 1 | Bengal | 80 | 20 | 100 |
+| 2 | Persian | 80 | 20 | 100 |
+| 3 | Beagle | 80 | 20 | 100 |
+| 4 | Pug | 80 | 20 | 100 |
+| 5 | Samoyed | 80 | 20 | 100 |
 
-We used the official development split to construct a breed-stratified training and validation split with seed [seed]. [Describe the label mapping, preprocessing and split procedure. Identify the saved manifest. If training data were reduced, explain the sampling rule and distinguish available from used counts.]
+Torchvision's ImageNet weights determine the preprocessing: resize the shorter side to 256 pixels, center-crop to 224 × 224, and normalize each RGB channel. A new linear head maps 512 features to six breed scores. For one epoch, only that head trained, using cross-entropy, Adam, batches of 32 and a learning rate of 0.001. Both branches started from the resulting checkpoint.
 
-| Breed | Remapped label | Training, n | Validation, n | Official test, n |
+## II. What changed between branches?
+
+The frozen branch continued training the head. The fine-tuned branch also updated the last residual stage, layer4, at a learning rate of 0.0001. Both used fresh Adam optimizers and kept the head learning rate at 0.001. Frozen BatchNorm layers stayed in evaluation mode during training so their running statistics could not change. The models used evaluation mode with gradients off for validation.
+
+## III. Checkpoint selection
+
+Both branches trained for at least five additional epochs and stopped together once both had gone two epochs without a new best validation accuracy. The first epoch achieving each branch's maximum supplied its checkpoint. Both ran six epochs. The frozen branch reached 119/120 at epoch four. The fine-tuned branch reached 118/120 at epoch two and stayed there. The frozen model therefore became the primary model for the confusion matrix and error review. The saved selection file identifies both checkpoints by hash and specifies a paired comparison on the full six-breed test set. The color extension used only validation images.
+
+![Validation accuracy](figures/validation.png)
+
+## IV. Held-out results and error analysis
+
+| Condition | Trainable parameters | Best validation | Test correct | Test accuracy | Test macro-F1 | Branch time |
+|---|---:|---:|---:|---:|---:|---:|
+| Frozen backbone | 3,078 | 99.17% | 584/598 | 97.66% | 0.9766 | 40.36 s |
+| Fine-tuned layer4 | 8,396,806 | 98.33% | 587/598 | 98.16% | 0.9816 | 49.26 s |
+
+Each branch time sums training and validation passes on Apple MPS, including data loading. The shared warm-up, model setup and file writes are outside that timer. The original run did not record a separate warm-up time. Both selected checkpoints were evaluated on CPU on identical test crops. Macro-F1 gives each breed equal weight by averaging the six class F1 scores.
+
+Fine-tuning corrected seven frozen-model errors and introduced four, a net gain of 0.50 percentage points in accuracy and 0.0050 in macro-F1 for 8.91 extra seconds (22%). The validation and test sets ranked the models differently. Only one validation image separated them, and one image there is worth 0.83 percentage points.
+
+![Frozen-model confusion matrix](figures/confusion.png)
+
+Ten of the frozen model's fourteen errors were swaps between Abyssinian and Bengal: four in one direction and six in the other. The first three errors in annotation order are pictured below. All are labeled Abyssinian and predicted Bengal. This ordering illustrates one recurring confusion and overrepresents it relative to the whole test set.
+
+![Three frozen-model errors, in annotation order](figures/errors.png)
+
+- **Abyssinian_207.** The cat lies sideways with its face at the lower right and a white toy beside it. The pose leaves relatively little of the face visible. Fine-tuning corrected this case.
+- **Abyssinian_215.** The face is upside down and brightly lit, while dark stripes are visible on a leg. The markings offer one plausible cue for the Bengal prediction. Both models made the same error.
+- **Abyssinian_221.** The face is sharp, centered and fills the crop. Poor framing alone cannot account for all three errors. The darker forehead markings could be a shared visual cue. Only the frozen model missed this one.
+
+## V. What changed in the heatmaps?
+
+![Paired test Grad-CAMs](figures/gradcam.png)
+
+Both rows target the true Abyssinian score, including when a model predicted Bengal. A forward hook captures layer4 activations. Following Lab 7b, spatially averaged gradients weight the channels, and a ReLU retains positive contributions. The input requires gradients even with frozen weights. Both models stay in evaluation mode. Within each row, both maps use the same maximum, bilinear upsampling and red overlay strength.
+
+On **206**, both maps cover the face, although the fine-tuned overlay extends more strongly across the left cheek and muzzle. Those similar locations accompany opposite predictions. On **207**, the frozen overlay is faint on the shared scale. The fine-tuned map extends over the torso toward the head, and this time the fine-tuned prediction is correct. These maps describe contributions to one class score. They cannot establish which feature caused Bengal to outrank Abyssinian, and upsampling the coarse map cannot resolve individual coat markings.
+
+## VI. Does color help identify the breed?
+
+Each fixed model saw all 120 validation crops twice. For the second pass, luminance (0.299R + 0.587G + 0.114B) replaced each RGB channel before the same ImageNet normalization. Crop, checkpoint, class order and image order stayed fixed. This tests sensitivity to removing color at inference.
+
+| Model | Color correct | Grayscale correct | Color mean probability of true breed | Grayscale mean |
 |---|---:|---:|---:|---:|
-| Abyssinian | 0 | […] | […] | […] |
-| Bengal | 1 | […] | […] | […] |
-| Persian | 2 | […] | […] | […] |
-| Beagle | 3 | […] | […] | […] |
-| Pug | 4 | […] | […] | […] |
-| Samoyed | 5 | […] | […] | […] |
+| Frozen | 119/120 | 116/120 | 0.927 | 0.914 |
+| Fine-tuned | 118/120 | 117/120 | 0.965 | 0.935 |
 
-[Identify pretrained weights, replacement head, optimizer, loss, batch size, device, and warm-up duration. Specify the shared checkpoint and which parameters and BatchNorm statistics could change in each branch. Give both learning rates, the common epoch budget, the two-epoch plateau rule after at least five additional epochs, and the checkpoint criterion and tie rule.]
+The frozen model lost two net correct Bengals (19 to 17 of 20) and one Persian (20 to 19). The fine-tuned model lost one net correct Persian. Its 20 Beagle predictions stayed correct even as mean true-breed probability fell from 0.991 to 0.924. Confidence and accuracy therefore give different views of the same change. Grayscale also changes backgrounds, so this comparison cannot isolate fur color. Only 20 validation photos represent each breed.
 
-[State which model you selected for detailed analysis and why, based on validation alone. Record when you locked the checkpoints and any planned extension test comparisons. Explain how you ensured both models saw the same official test images.]
+A next experiment would repeat the paired training with several predetermined development seeds and report the variation in the accuracy difference. That would show whether a three-image advantage is typical for this training procedure.
 
-## 3. Predictive performance and training cost
+## Sources and assistance
 
-**Figure 1.** [Insert paired validation accuracy curves. Label both axes, distinguish warm-up from the additional epochs, and mark each selected checkpoint.]
-
-| Condition | Additional epochs run | Selected epoch | Best validation accuracy (%) | Test accuracy (%) | Test macro-F1 (0–1) | Trainable parameters after warm-up | Branch time (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Frozen backbone | […] | […] | […] | […] | […] | […] | […] |
-| Fine-tuned layer4 | […] | […] | […] | […] | […] | […] | […] |
-
-[Define timing boundaries and give the shared warm-up time separately. Report the fine-tuned minus frozen accuracy difference in percentage points, the macro-F1 difference, and the additional training time. On the same test images, how often did fine-tuning correct a baseline error, and how often did it introduce one? Interpret the trade-off in light of your hypothesis.]
-
-## 4. Errors and paired Grad-CAM analysis
-
-**Figure 2.** [Insert the selected model’s six-class confusion matrix. Label true breeds on rows and predicted breeds on columns. State whether entries are counts or normalized values. Quantify one recurring confusion.]
-
-| Image ID and split | True breed | Selected model prediction | Observation from the crop and plausible explanation |
-|---|---|---|---|
-| […] | […] | […] | […] |
-| […] | […] | […] | […] |
-| […] | […] | […] | […] |
-
-[Analyze three labeled errors. If fewer exist, give the actual error count and complete the table with explicitly marked low-confidence correct predictions. Distinguish visible features from hypotheses about why the classifier erred.]
-
-**Figure 3.** [Build a two-row panel, one row per image. Show the input crop, frozen-model overlay, and fine-tuned overlay. Label each row with its image ID, split, true breed, both predictions, and target class. Include a disagreement if available and at least one error if either model makes one. If both are error-free on the evaluated examples, state this and include a low-confidence correct case.]
-
-[Specify the layer4 hook, fixed target class within each pair, evaluation mode, input gradients, and common scaling and overlay settings. For each image identify one region where attention appears similar or different. Explain one limit on inferring the cause of an error from these maps.]
-
-## 5. Controlled extension
-
-**Question.** [Pose one narrow question. For example, does masking a high-activation patch reduce the true-breed score more than masking an equally sized control patch?]
-
-**Design.** [Specify what changed, what stayed fixed, which images or splits were used, the comparison metric, and the expected direction. For a training extension, compare settings on validation and identify any test comparison declared before test evaluation.]
-
-**Finding.** [Give the measured outcome for each setting, the difference, and an interpretation. Explain whether the result supports your proposed mechanism and what else might explain it.]
-
-## 6. Conclusion and limitations
-
-[Answer the research question using the observed performance difference and training cost. Discuss one concrete source of uncertainty and how it affects the conclusion. Propose one next experiment that would reduce that uncertainty.]
-
-## References and contributions
-
-- **Dataset.** [Cite the Oxford-IIIT Pet dataset and its authors.]
-- **Model and weights.** [Cite ResNet and the specific Torchvision ImageNet weights used.]
-- **Methods and code.** [Cite Grad-CAM, Labs 7a and 7b, and any other adapted code. Identify the adaptations.]
-- **AI assistance.** [Describe how these templates and any other AI assistance were used and how you verified the submitted work.]
-- **For pairs.** [Name each author and summarize their contributions.]
-
-<!-- Submission: include the completed .py, executed results .ipynb, report .md, tables and figures, and a README covering environment, download, commands, seed, split reproduction and metric reproduction. Exclude dataset archives and large weights. Use the zip filename specified in the assignment. -->
+- Parkhi et al., [Oxford-IIIT Pet Dataset](https://www.robots.ox.ac.uk/~vgg/data/pets/), for the images, annotations and official splits.
+- He et al., [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385), and [Torchvision ResNet18](https://pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html), for the architecture, IMAGENET1K_V1 weights and preprocessing.
+- DATA 37000 Lab 7a, *Transfer Learning*, and Lab 7b, *Interpretability*, for head replacement, selective freezing and gradient-weighted activation maps. The comparison adapts these methods to six breeds, a shared warm-up and paired targets. See also Selvaraju et al., [Grad-CAM](https://arxiv.org/abs/1610.02391).
+- OpenAI Codex assisted with code, experimental options, running the comparisons, notebook figures and report drafting. The student selected the color question. The checkpoint validation scores were reproduced by reloading both models, and the results notebook recalculates the test metrics from saved per-image predictions.
