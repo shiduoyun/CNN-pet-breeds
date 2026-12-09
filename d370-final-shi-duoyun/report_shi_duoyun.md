@@ -69,13 +69,17 @@ Fine-tuning corrected 7 frozen-model errors and introduced 4, a net gain of 0.50
 
 ![Frozen-model confusion matrix](figures/confusion.png)
 
-Of the frozen model’s 14 errors, 10 were Abyssinian–Bengal swaps. It called 4 Abyssinians Bengal and 6 Bengals Abyssinian. To make case selection reproducible and avoid choosing photos for their appearance, we took the first 3 frozen-model errors in official annotation order. All 3 are Abyssinians predicted as Bengal. They show how the same confusion can arise across different poses, although this ordering overrepresents that breed pair.
+Of the frozen model’s 14 errors, 10 were Abyssinian–Bengal swaps. One way to tell the two breeds apart is to look at the cat’s sides. Bengals often have leopard-like spots or marbled markings, while an Abyssinian’s coat looks more uniform from a distance.
+
+The model called 4 Abyssinians Bengal and 6 Bengals Abyssinian. To make case selection reproducible and avoid choosing photos for their appearance, we took the first 3 frozen-model errors in official annotation order. All 3 are Abyssinians predicted as Bengal. They show how the same confusion can arise across different poses, although this ordering overrepresents that breed pair.
 
 ![3 frozen-model errors, in annotation order](figures/errors.png)
 
 - **Abyssinian_207.** The cat lies sideways with its face at the lower right and a white toy beside it. The pose leaves relatively little of the face visible. Fine-tuning corrected this case.
 - **Abyssinian_215.** The face is upside down and brightly lit, while dark stripes are visible on a leg. The markings offer a plausible cue for the Bengal prediction. Both models made the same error.
 - **Abyssinian_221.** The face is sharp, centered and fills the crop. Poor framing alone cannot account for all 3 errors. The darker forehead markings could be a shared visual cue. Only the frozen model missed this photo.
+
+**What happened to the 6 Bengals called Abyssinian?** The frozen model ranked Bengal second on all 6. Fine-tuning moved Bengal into first place for 2 photos. On **Bengal_89**, a frontal close-up with dark forehead stripes, the frozen model was nearly split between Abyssinian (52%) and Bengal (47%). After fine-tuning, its Bengal score rose to 99%. On **Bengal_84**, the frozen model favored Abyssinian much more strongly (81%), yet fine-tuning also corrected it (64% Bengal). The other 4 photos (**Bengal_9, 34, 68, and 87**) remained Abyssinian predictions. They include a close side view outdoors (34) and a wider indoor view showing the cat’s striped front legs (87). The same error persisted across different views, and the predictions alone cannot tell us which markings the models used.
 
 ## V. What changed in the heatmaps?
 
@@ -117,4 +121,4 @@ A next experiment would repeat the paired training with several predetermined de
 - Parkhi et al., [Oxford-IIIT Pet Dataset](https://www.robots.ox.ac.uk/~vgg/data/pets/), for the images, annotations and official splits.
 - He et al., [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385), and [Torchvision ResNet18](https://pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html), for the architecture, IMAGENET1K_V1 weights and preprocessing.
 - DATA 37000 Lab 7a, *Transfer Learning*, and Lab 7b, *Interpretability*, for head replacement, selective freezing and gradient-weighted activation maps. The comparison adapts these methods to six breeds, a shared warm-up and paired targets. See also Selvaraju et al., [Grad-CAM](https://arxiv.org/abs/1610.02391).
-- OpenAI Codex assisted with code, experimental options, running the comparisons, notebook figures and report drafting. 
+- OpenAI Codex helped me organize the project files, write code, and outline the report. I formulated the research question, refined the code, wrote the report, and drew the final conclusions. 
