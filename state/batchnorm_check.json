@@ -1,0 +1,26 @@
+{
+  "batchnorm_layers": 20,
+  "checkpoints": {
+    "shared_warmup": {
+      "changed_layers": [],
+      "max_difference_outside_layer4": 0.0,
+      "max_difference_in_layer4": 0.0
+    },
+    "frozen_best": {
+      "changed_layers": [],
+      "max_difference_outside_layer4": 0.0,
+      "max_difference_in_layer4": 0.0
+    },
+    "fine_tuned_best": {
+      "changed_layers": [
+        "layer4.0.bn1",
+        "layer4.0.bn2",
+        "layer4.0.downsample.1",
+        "layer4.1.bn1",
+        "layer4.1.bn2"
+      ],
+      "max_difference_outside_layer4": 0.0,
+      "max_difference_in_layer4": 0.3716154396533966
+    }
+  }
+}

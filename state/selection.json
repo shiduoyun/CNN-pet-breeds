@@ -1,18 +1,18 @@
 {
-  "primary": "frozen",
+  "primary": "fine_tuned",
   "criterion": "Highest best validation accuracy; frozen wins a tie.",
   "test_comparison": "Both earliest best checkpoints on every eligible official test image.",
-  "extension": "Color versus luminance-only validation crops. Compare accuracy and true-class probability by breed for both fixed models. No extension test comparison.",
+  "extension": "Compare one versus two suggested breed tags on validation only.",
   "checkpoints": {
     "frozen": {
       "epoch": 4,
       "file": "frozen_best.pt",
-      "sha256": "33320a9a5fbc0dc573aadfad24229b8267d829b78f2faf871433353cb5be935b"
+      "sha256": "3cc1574f2203c10e758379eb11f476f53bbf2f9af898402691412644211d2ac9"
     },
     "fine_tuned": {
-      "epoch": 2,
+      "epoch": 7,
       "file": "fine_tuned_best.pt",
-      "sha256": "8a36ad6cad894d999aa334b1c08a708b9c2f6076152fc6289000f4dbf866a6cf"
+      "sha256": "1a8c4ebc812f00ec29deb9629c82ffb5d8472b67db03ea055b8fd75cb12be6c4"
     }
   }
 }

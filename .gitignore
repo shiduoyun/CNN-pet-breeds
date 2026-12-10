@@ -1,3 +1,5 @@
 /data/
 /report_shi_duoyun_files
 report_shi_duoyun.html
+/runs/
+/.venv-notebook/
